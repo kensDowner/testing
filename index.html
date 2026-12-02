@@ -117,6 +117,24 @@
       history.replaceState(null, '', homeUrl.toString());
       loadWorkOrdersApp();
     })
+    window.addEventListener('message', event => {
+      const message = event.data && typeof event.data === 'object' ? event.data : {};
+      if (message.type !== 'THING_NAVIGATE_JOB') return;
+      const senderOrigin = String(event.origin || '').toLowerCase();
+      const trustedAppsScriptSender =
+        senderOrigin === 'https://script.google.com' ||
+        senderOrigin.endsWith('.googleusercontent.com');
+      if (!trustedAppsScriptSender) return;
+      const workOrderNumber = String(message.workOrderNumber || '').trim();
+      if (!workOrderNumber) return;
+      const jobUrl = new URL(window.location.href);
+      jobUrl.search = '';
+      jobUrl.searchParams.set('job', workOrderNumber);
+      jobUrl.hash = '';
+      history.replaceState(null, '', jobUrl.toString());
+      loadWorkOrdersApp();
+    });
+
     const VEHICLE_FILTER_STORAGE_KEY = 'workOrdersPreferredVehicle';
     window.addEventListener('message', event => {
       const message = event.data && typeof event.data === 'object' ? event.data : {};
