@@ -102,11 +102,14 @@ self.addEventListener(
     const notificationData =
       event.notification.data || {};
 
-    const targetUrl =
-      new URL(
-        notificationData.url || "./",
-        self.registration.scope
-      ).href;
+    // Testing worker must never navigate to /jobs/, even if an older
+    // notification payload contains the previous production URL.
+    const suppliedUrl = new URL(notificationData.url || "./", self.registration.scope);
+    const workOrder = suppliedUrl.searchParams.get("job") || "";
+    const targetUrl = new URL(
+      workOrder ? "?job=" + encodeURIComponent(workOrder) : "./",
+      self.registration.scope
+    ).href;
 
     event.waitUntil(
       self.clients
