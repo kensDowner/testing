@@ -68,24 +68,29 @@ messaging.onBackgroundMessage(
       data.title ||
       "Kensington Work Orders";
 
-    const options = {
-      body:
-        notification.body ||
-        data.body ||
-        "You have a new Work Order.",
+     const options = {
+     body:
+     notification.body ||
+     data.body ||
+     "You have a new Work Order.",
+    
+     icon: "./thing.png",
+    
+     badge: "./smallthing.png",
+    
+     data: {
+     url:
+     data.url ||
+     "./"
+     },
+    
+     tag:
+     data.tag ||
+     "kens-work-order",
+    
+     renotify: true
+     };
 
-      data: {
-        url:
-          data.url ||
-          "./"
-      },
-
-      tag:
-        data.tag ||
-        "kens-work-order",
-
-      renotify: true
-    };
 
     return self.registration.showNotification(
       title,
