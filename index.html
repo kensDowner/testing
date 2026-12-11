@@ -334,7 +334,25 @@
     }
 
     function buildAppsScriptUrl(){const outer=new URL(location.href),inner=new URL(APPS_SCRIPT_URL);outer.searchParams.forEach((value,key)=>inner.searchParams.set(key,value));inner.searchParams.set('shell',outer.origin+outer.pathname);return inner.toString()}
-    function loadWorkOrdersApp(){document.getElementById('appFrame').src=buildAppsScriptUrl()}
+    function loadWorkOrdersApp(){
+      const params=new URLSearchParams(window.location.search);
+      const printNumber=String(params.get('print')||'').trim();
+      const frame=document.getElementById('appFrame');
+      if(printNumber){
+        if(!/^[A-Za-z0-9_-]{4,32}$/.test(printNumber)){
+          frame.removeAttribute('src');
+          document.body.textContent='Invalid Work Order number.';
+          return;
+        }
+        const reportUrl=new URL(APPS_SCRIPT_URL);
+        reportUrl.searchParams.set('print',printNumber);
+        reportUrl.searchParams.set('shell',window.location.origin+window.location.pathname);
+        frame.title='Printable Work Order '+printNumber;
+        frame.src=reportUrl.toString();
+        return;
+      }
+      frame.src=buildAppsScriptUrl();
+    }
     function setNotificationStatus(message){document.getElementById('notificationStatus').textContent=message||''}
     function showNotificationSetup(){document.getElementById('notificationBackdrop').style.display='block';document.getElementById('notificationSetup').style.display='block'}
     function hideNotificationSetup(){document.getElementById('notificationSetup').style.display='none';document.getElementById('notificationBackdrop').style.display='none'}
