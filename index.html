@@ -347,8 +347,10 @@
         const reportUrl=new URL(APPS_SCRIPT_URL);
         reportUrl.searchParams.set('print',printNumber);
         reportUrl.searchParams.set('shell',window.location.origin+window.location.pathname);
-        frame.title='Printable Work Order '+printNumber;
-        frame.src=reportUrl.toString();
+        // Apps Script sends X-Frame-Options: sameorigin on this route.
+        // Navigate the top-level tab instead of embedding the report.
+        // This restores report access, but the browser address becomes Apps Script.
+        window.location.replace(reportUrl.toString());
         return;
       }
       frame.src=buildAppsScriptUrl();
