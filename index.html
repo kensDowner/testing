@@ -334,7 +334,14 @@
     }
 
     function buildAppsScriptUrl(){const outer=new URL(location.href),inner=new URL(APPS_SCRIPT_URL);outer.searchParams.forEach((value,key)=>inner.searchParams.set(key,value));inner.searchParams.set('shell',outer.origin+outer.pathname);return inner.toString()}
-    function loadWorkOrdersApp(){document.getElementById('appFrame').src=buildAppsScriptUrl()}
+    function updateThingPageTitle_(){
+      const params=new URLSearchParams(window.location.search);
+      const job=String(params.get('job')||'').trim();
+      const print=String(params.get('print')||'').trim();
+      const page=String(params.get('page')||'').trim().toLowerCase();
+      document.title=print?'🖶'+print:job?job:page==='supervisor'?'Supervisor':page==='tracker'?'Tracker':page==='stuff'?'Supervisor Maintenance':'Work Orders';
+    }
+    function loadWorkOrdersApp(){updateThingPageTitle_();document.getElementById('appFrame').src=buildAppsScriptUrl()}
     function setNotificationStatus(message){document.getElementById('notificationStatus').textContent=message||''}
     function showNotificationSetup(){document.getElementById('notificationBackdrop').style.display='block';document.getElementById('notificationSetup').style.display='block'}
     function hideNotificationSetup(){document.getElementById('notificationSetup').style.display='none';document.getElementById('notificationBackdrop').style.display='none'}
