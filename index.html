@@ -97,6 +97,28 @@
       };
     }
 
+    // Chatter notification deep links are resolved by Apps Script, then routed
+    // by the GitHub shell to avoid sandboxed cross-frame navigation.
+    window.addEventListener('message', function(event) {
+      const message=event.data && typeof event.data==='object' ? event.data : {};
+      if(message.type!=='THING_CHATTER_NAVIGATE')return;
+      const senderOrigin=String(event.origin||'').toLowerCase();
+      if(senderOrigin!=='https://script.google.com' &&
+         !/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/.test(senderOrigin))return;
+      const appFrame=document.getElementById('appFrame');
+      if(!appFrame || event.source!==appFrame.contentWindow)return;
+      const job=String(message.workOrderNumber||'').trim();
+      const feed=String(message.feedItemId||'').trim();
+      const reply=String(message.commentId||'').trim();
+      if(!/^[0-9]{5,14}$/.test(job) || !/^0D5[A-Za-z0-9]{12,15}$/.test(feed) ||
+         (reply && !/^0D7[A-Za-z0-9]{12,15}$/.test(reply)))return;
+      const destination=new URL(window.location.origin+window.location.pathname);
+      destination.searchParams.set('job',job);
+      destination.searchParams.set('chatter',feed);
+      if(reply)destination.searchParams.set('reply',reply);
+      window.location.assign(destination.toString());
+    });
+
     window.addEventListener('message', function(event) {
       const message = event.data && typeof event.data === 'object' ? event.data : {};
       if (message.type !== 'THING_CONTEXT_REQUEST') return;
