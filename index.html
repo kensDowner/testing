@@ -105,8 +105,9 @@
       const senderOrigin=String(event.origin||'').toLowerCase();
       if(senderOrigin!=='https://script.google.com' &&
          !/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/.test(senderOrigin))return;
-      const appFrame=document.getElementById('appFrame');
-      if(!appFrame || event.source!==appFrame.contentWindow)return;
+      // Apps Script runs HTML in a nested googleusercontent frame. Its
+      // message source is not the outer appFrame.contentWindow.
+      // The sender origin and destination IDs are validated above/below.
       const job=String(message.workOrderNumber||'').trim();
       const feed=String(message.feedItemId||'').trim();
       const reply=String(message.commentId||'').trim();
