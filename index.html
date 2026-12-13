@@ -97,6 +97,25 @@
       };
     }
 
+    // Shared clipboard bridge for sandboxed Apps Script pages.
+    window.addEventListener('message', async function(event) {
+      const m = event.data || {};
+      if (m.type !== 'THING_CLIPBOARD_COPY') return;
+      const origin = String(event.origin || '').toLowerCase();
+      if (origin !== 'https://script.google.com' &&
+          !/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/.test(origin)) return;
+      const requestId = String(m.requestId || '');
+      if (!/^copy_[a-z0-9_]+$/i.test(requestId) || typeof m.text !== 'string' || m.text.length > 200000) return;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(m.text);
+        ok = true;
+      } catch (_) {
+        // The shell may lack transient user activation; never report false success.
+      }
+      if (event.source) event.source.postMessage({type:'THING_CLIPBOARD_RESULT',requestId:requestId,ok:ok}, event.origin);
+    });
+
     // Chatter notification deep links are resolved by Apps Script, then routed
     // by the GitHub shell to avoid sandboxed cross-frame navigation.
     window.addEventListener('message', function(event) {
