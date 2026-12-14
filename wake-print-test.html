@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thing | Wake & Print Test</title>
+<style>
+:root{font-family:system-ui,Arial,sans-serif;color:#192637;background:#f3f6fa}body{margin:0;padding:24px}.card{max-width:720px;margin:auto;background:white;border-radius:14px;padding:24px;box-shadow:0 4px 22px #20304a18}h1{margin-top:0}button{border:0;border-radius:8px;background:#1463b8;color:white;padding:12px 16px;margin:5px 6px 5px 0;font-weight:650;cursor:pointer}button.secondary{background:#566579}button:disabled{opacity:.5;cursor:default}.status{padding:12px;border-radius:8px;background:#edf3f9;margin:12px 0}small{color:#546273}.print-sheet{display:none}pre{white-space:pre-wrap;word-break:break-word;background:#f4f6f8;padding:12px;max-height:180px;overflow:auto}@media print{body{background:white;padding:0}.card{display:none!important}.print-sheet{display:block!important;font:16pt Arial,sans-serif;margin:20mm}.print-sheet h1{font-size:26pt}}
+</style>
+</head>
+<body>
+<main class="card">
+<h1>Thing: Wake Lock & Print Test</h1>
+<p>Testing only. No Work Orders or Salesforce records are accessed or changed.</p>
+<div class="status" id="wakeStatus" role="status">Wake lock: not started</div>
+<div class="status" id="clockStatus">Elapsed: 00:00 | Last heartbeat: waiting</div>
+<div class="status" id="environment">Checking browser support...</div>
+<button id="start">Start wake lock</button>
+<button id="stop" class="secondary" disabled>Release wake lock</button>
+<button id="print">Test print</button>
+<p><small>Keep this tab visible in Chrome. The lock may be released if you switch tabs, minimise Chrome, lock Windows, or the computer sleeps. The page will try to reacquire it when visible again. The print button uses Chrome's normal print flow; unattended printing requires a separately configured Chrome kiosk-printing test.</small></p>
+<h2>Event log</h2><pre id="log" aria-live="polite"></pre>
+</main>
+<section class="print-sheet">
+<h1>THING TEST PRINT</h1>
+<p>This is a test page only. No real Work Order.</p>
+<p id="printTime"></p>
+<p>If you can read this on paper, Chrome successfully sent the test page to the printer.</p>
+</section>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let lock = null, enabled = false, startedAt = null, requesting = false;
+  const log = msg => { const line = new Date().toLocaleTimeString('en-AU') + '  ' + msg; $('log').textContent = line + '\n' + $('log').textContent.slice(0, 5000); };
+  const status = msg => { $('wakeStatus').textContent = 'Wake lock: ' + msg; };
+  function buttons() { $('start').disabled = enabled; $('stop').disabled = !enabled; }
+  async function acquire() {
+    if (!enabled || requesting || (lock && !lock.released)) return;
+    if (document.visibilityState !== 'visible') { status('waiting for visible tab'); return; }
+    if (!('wakeLock' in navigator)) { status('unsupported by this browser'); log('Screen Wake Lock API unavailable'); return; }
+    requesting = true;
+    try {
+      const acquired = await navigator.wakeLock.request('screen');
+      if (!enabled) { await acquired.release(); return; }
+      lock = acquired;
+      status('ACTIVE (screen wake lock held)'); log('Wake lock acquired');
+      acquired.addEventListener('release', () => {
+        if (lock === acquired) lock = null;
+        status(enabled ? 'released; waiting to reacquire' : 'released');
+        log('Wake lock released');
+      });
+    } catch (err) { status('FAILED: ' + err.name); log('Wake lock failed: ' + err.name + ': ' + err.message); }
+    finally { requesting = false; }
+  }
+  $('start').addEventListener('click', () => { enabled = true; startedAt = Date.now(); buttons(); log('Test started'); acquire(); });
+  $('stop').addEventListener('click', async () => {
+    enabled = false; buttons();
+    const old = lock; lock = null;
+    if (old && !old.released) await old.release();
+    status('stopped'); log('Test stopped');
+  });
+  document.addEventListener('visibilitychange', () => { log('Visibility: ' + document.visibilityState); if (document.visibilityState === 'visible') acquire(); });
+  $('print').addEventListener('click', () => { $('printTime').textContent = 'Generated: ' + new Date().toLocaleString('en-AU'); log('window.print() requested'); window.print(); });
+  $('environment').textContent = 'HTTPS/secure context: ' + (window.isSecureContext ? 'yes' : 'NO') + ' | Wake Lock API: ' + ('wakeLock' in navigator ? 'available' : 'unavailable') + ' | Tab: ' + document.visibilityState;
+  setInterval(() => {
+    const secs = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
+    $('clockStatus').textContent = 'Elapsed: ' + String(Math.floor(secs / 60)).padStart(2,'0') + ':' + String(secs % 60).padStart(2,'0') + ' | Last heartbeat: ' + new Date().toLocaleTimeString('en-AU');
+    if (enabled && !lock && document.visibilityState === 'visible') acquire();
+  }, 1000);
+})();
+</script>
+</body>
+</html>
