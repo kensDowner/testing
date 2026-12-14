@@ -1,74 +1,19 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thing | Wake & Print Test</title>
-<style>
-:root{font-family:system-ui,Arial,sans-serif;color:#192637;background:#f3f6fa}body{margin:0;padding:24px}.card{max-width:720px;margin:auto;background:white;border-radius:14px;padding:24px;box-shadow:0 4px 22px #20304a18}h1{margin-top:0}button{border:0;border-radius:8px;background:#1463b8;color:white;padding:12px 16px;margin:5px 6px 5px 0;font-weight:650;cursor:pointer}button.secondary{background:#566579}button:disabled{opacity:.5;cursor:default}.status{padding:12px;border-radius:8px;background:#edf3f9;margin:12px 0}small{color:#546273}.print-sheet{display:none}pre{white-space:pre-wrap;word-break:break-word;background:#f4f6f8;padding:12px;max-height:180px;overflow:auto}@media print{body{background:white;padding:0}.card{display:none!important}.print-sheet{display:block!important;font:16pt Arial,sans-serif;margin:20mm}.print-sheet h1{font-size:26pt}}
-</style>
-</head>
-<body>
-<main class="card">
-<h1>Thing: Wake Lock & Print Test</h1>
-<p>Testing only. No Work Orders or Salesforce records are accessed or changed.</p>
-<div class="status" id="wakeStatus" role="status">Wake lock: not started</div>
-<div class="status" id="clockStatus">Elapsed: 00:00 | Last heartbeat: waiting</div>
-<div class="status" id="environment">Checking browser support...</div>
-<button id="start">Start wake lock</button>
-<button id="stop" class="secondary" disabled>Release wake lock</button>
-<button id="print">Test print</button>
-<p><small>Keep this tab visible in Chrome. The lock may be released if you switch tabs, minimise Chrome, lock Windows, or the computer sleeps. The page will try to reacquire it when visible again. The print button uses Chrome's normal print flow; unattended printing requires a separately configured Chrome kiosk-printing test.</small></p>
-<h2>Event log</h2><pre id="log" aria-live="polite"></pre>
-</main>
-<section class="print-sheet">
-<h1>THING TEST PRINT</h1>
-<p>This is a test page only. No real Work Order.</p>
-<p id="printTime"></p>
-<p>If you can read this on paper, Chrome successfully sent the test page to the printer.</p>
-</section>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thing - Unattended Print Test</title>
+<style>body{font:16px system-ui,Arial;background:#eef3f8;color:#172536;margin:0;padding:24px}.panel{max-width:720px;margin:auto;padding:24px;background:white;border-radius:14px;box-shadow:0 3px 18px #0001}button{background:#1768b5;color:white;border:0;border-radius:8px;padding:12px 18px;margin-right:8px;cursor:pointer}button:disabled{opacity:.5}#state{background:#eaf2fa;padding:14px;border-radius:8px;margin:16px 0}pre{white-space:pre-wrap;background:#f5f6f7;padding:12px;max-height:180px;overflow:auto}.sheet{display:none}@media print{.panel{display:none}.sheet{display:block;font:18pt Arial;margin:18mm}body{background:white;padding:0}}</style></head>
+<body><main class="panel"><h1>Thing: Unattended Print Test</h1><p>Testing only. No Work Orders or Salesforce changes.</p><p>Click <b>Start Test</b> once. The page requests a wake lock, counts down 30 seconds, then calls Chrome printing automatically <b>once</b>.</p>
+<div id="state" role="status">Ready</div><button id="start">Start Test</button><button id="cancel" disabled>Cancel</button><h2>Event log</h2><pre id="log"></pre><p><small>Keep this Chrome tab visible. Chrome must have been launched with <code>--kiosk-printing</code> for no print dialogue. The test will not repeat or print on page load.</small></p></main>
+<section class="sheet"><h1>THING AUTOMATIC PRINT TEST</h1><p>Printed by the page after a 30-second countdown, without clicking Print.</p><p id="stamp"></p><p>No real Work Order.</p></section>
 <script>
-(() => {
-  'use strict';
-  const $ = id => document.getElementById(id);
-  let lock = null, enabled = false, startedAt = null, requesting = false;
-  const log = msg => { const line = new Date().toLocaleTimeString('en-AU') + '  ' + msg; $('log').textContent = line + '\n' + $('log').textContent.slice(0, 5000); };
-  const status = msg => { $('wakeStatus').textContent = 'Wake lock: ' + msg; };
-  function buttons() { $('start').disabled = enabled; $('stop').disabled = !enabled; }
-  async function acquire() {
-    if (!enabled || requesting || (lock && !lock.released)) return;
-    if (document.visibilityState !== 'visible') { status('waiting for visible tab'); return; }
-    if (!('wakeLock' in navigator)) { status('unsupported by this browser'); log('Screen Wake Lock API unavailable'); return; }
-    requesting = true;
-    try {
-      const acquired = await navigator.wakeLock.request('screen');
-      if (!enabled) { await acquired.release(); return; }
-      lock = acquired;
-      status('ACTIVE (screen wake lock held)'); log('Wake lock acquired');
-      acquired.addEventListener('release', () => {
-        if (lock === acquired) lock = null;
-        status(enabled ? 'released; waiting to reacquire' : 'released');
-        log('Wake lock released');
-      });
-    } catch (err) { status('FAILED: ' + err.name); log('Wake lock failed: ' + err.name + ': ' + err.message); }
-    finally { requesting = false; }
-  }
-  $('start').addEventListener('click', () => { enabled = true; startedAt = Date.now(); buttons(); log('Test started'); acquire(); });
-  $('stop').addEventListener('click', async () => {
-    enabled = false; buttons();
-    const old = lock; lock = null;
-    if (old && !old.released) await old.release();
-    status('stopped'); log('Test stopped');
-  });
-  document.addEventListener('visibilitychange', () => { log('Visibility: ' + document.visibilityState); if (document.visibilityState === 'visible') acquire(); });
-  $('print').addEventListener('click', () => { $('printTime').textContent = 'Generated: ' + new Date().toLocaleString('en-AU'); log('window.print() requested'); window.print(); });
-  $('environment').textContent = 'HTTPS/secure context: ' + (window.isSecureContext ? 'yes' : 'NO') + ' | Wake Lock API: ' + ('wakeLock' in navigator ? 'available' : 'unavailable') + ' | Tab: ' + document.visibilityState;
-  setInterval(() => {
-    const secs = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
-    $('clockStatus').textContent = 'Elapsed: ' + String(Math.floor(secs / 60)).padStart(2,'0') + ':' + String(secs % 60).padStart(2,'0') + ' | Last heartbeat: ' + new Date().toLocaleTimeString('en-AU');
-    if (enabled && !lock && document.visibilityState === 'visible') acquire();
-  }, 1000);
+(()=>{'use strict';
+const el=id=>document.getElementById(id);let wake=null,deadline=0,timer=null,running=false,printed=false;
+const log=s=>{el('log').textContent=new Date().toLocaleTimeString('en-AU')+' '+s+'\n'+el('log').textContent};
+const status=s=>el('state').textContent=s;
+async function lock(){if(!navigator.wakeLock){log('Wake Lock API unavailable');return}try{wake=await navigator.wakeLock.request('screen');log('Wake lock active');wake.addEventListener('release',()=>{log('Wake lock released');wake=null})}catch(e){log('Wake lock failed: '+e.name+' '+e.message)}}
+async function stop(message){running=false;clearInterval(timer);timer=null;el('start').disabled=false;el('cancel').disabled=true;status(message);if(wake){const old=wake;wake=null;try{await old.release()}catch(e){log('Release: '+e.message)}}}
+el('start').addEventListener('click',async()=>{if(running)return;running=true;printed=false;deadline=Date.now()+30000;el('start').disabled=true;el('cancel').disabled=false;log('Test started; automatic print in 30 seconds');await lock();if(!running)return;timer=setInterval(()=>{if(!running)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));status('Wake lock: '+(wake&&!wake.released?'ACTIVE':'not active')+' | Automatic print in '+remaining+' seconds');if(remaining===0&&!printed){printed=true;clearInterval(timer);timer=null;el('stamp').textContent='Generated: '+new Date().toLocaleString('en-AU');log('Automatic window.print() called');try{window.print()}catch(e){log('Print error: '+e.message)}stop('Print requested once. Check printer output.')}},250)});
+el('cancel').addEventListener('click',()=>{log('Cancelled');stop('Cancelled; no print requested')});
+document.addEventListener('visibilitychange',()=>{log('Tab visibility: '+document.visibilityState);if(running&&document.visibilityState==='visible'&&(!wake||wake.released))lock()});
+log('Ready; secure context: '+window.isSecureContext);
 })();
-</script>
-</body>
-</html>
+</script></body></html>
