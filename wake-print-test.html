@@ -1,8 +1,10 @@
+
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thing - Unattended Print Test</title>
-<style>body{font:16px system-ui,Arial;background:#eef3f8;color:#172536;margin:0;padding:24px}.panel{max-width:720px;margin:auto;padding:24px;background:white;border-radius:14px;box-shadow:0 3px 18px #0001}button{background:#1768b5;color:white;border:0;border-radius:8px;padding:12px 18px;margin-right:8px;cursor:pointer}button:disabled{opacity:.5}#state{background:#eaf2fa;padding:14px;border-radius:8px;margin:16px 0}pre{white-space:pre-wrap;background:#f5f6f7;padding:12px;max-height:180px;overflow:auto}.sheet{display:none}@media print{.panel{display:none}.sheet{display:block;font:18pt Arial;margin:18mm}body{background:white;padding:0}}</style></head>
+<style>body{font:16px system-ui,Arial;background:#eef3f8;color:#172536;margin:0;padding:24px}.panel{max-width:720px;margin:auto;padding:24px;background:white;border-radius:14px;box-shadow:0 3px 18px #0001}button{background:#1768b5;color:white;border:0;border-radius:8px;padding:12px 18px;margin-right:8px;cursor:pointer}button:disabled{opacity:.5}#state{background:#eaf2fa;padding:14px;border-radius:8px;margin:16px 0}pre{white-space:pre-wrap;background:#f5f6f7;padding:12px;max-height:180px;overflow:auto}.sheet{display:none}@media print{.panel{display:none}.sheet{display:block;font:18pt Arial;margin:18mm}body{background:white;padding:0}}#scheduler{border-top:1px solid #ddd;margin-top:22px;padding-top:12px}#scheduleState{padding:12px;background:#eaf2fa;margin:10px 0}#scheduleLog{max-height:230px} @media print{#scheduler{display:none}}</style></head>
 <body><main class="panel"><h1>Thing: Unattended Print Test</h1><p>Testing only. No Work Orders or Salesforce changes.</p><p>Click <b>Start Test</b> once. The page requests a wake lock, counts down 30 seconds, then calls Chrome printing automatically <b>once</b>.</p>
-<div id="state" role="status">Ready</div><button id="start">Start Test</button><button id="cancel" disabled>Cancel</button><h2>Event log</h2><pre id="log"></pre><p><small>Keep this Chrome tab visible. Chrome must have been launched with <code>--kiosk-printing</code> for no print dialogue. The test will not repeat or print on page load.</small></p></main>
+<div id="state" role="status">Ready</div><button id="start">Start Test</button><button id="cancel" disabled>Cancel</button><section id="scheduler"><h2>Automatic operations schedule (simulation)</h2><p><strong>Safe mode:</strong> scheduling only. No Salesforce calls, Work Order updates or automatic real printing until an authenticated backend bridge is connected.</p><p>Melbourne time: daytime 06:00–16:00, overnight 16:00–06:00. Two minutes between completed operations. Overnight imports hourly.</p><button id="scheduleStart">Start schedule simulation</button><button id="scheduleStop" disabled>Stop schedule</button><div id="scheduleState" role="status">Schedule stopped</div><pre id="scheduleLog"></pre></section>
+<h2>Event log</h2><pre id="log"></pre><p><small>Keep this Chrome tab visible. Chrome must have been launched with <code>--kiosk-printing</code> for no print dialogue. The test will not repeat or print on page load.</small></p></main>
 <section class="sheet"><h1>THING AUTOMATIC PRINT TEST</h1><p>Printed by the page after a 30-second countdown, without clicking Print.</p><p id="stamp"></p><p>No real Work Order.</p></section>
 <script>
 (()=>{'use strict';
@@ -15,5 +17,31 @@ el('start').addEventListener('click',async()=>{if(running)return;running=true;pr
 el('cancel').addEventListener('click',()=>{log('Cancelled');stop('Cancelled; no print requested')});
 document.addEventListener('visibilitychange',()=>{log('Tab visibility: '+document.visibilityState);if(running&&document.visibilityState==='visible'&&(!wake||wake.released))lock()});
 log('Ready; secure context: '+window.isSecureContext);
+})();
+
+// Schedule simulation deliberately does not call Salesforce or print Work Orders.
+// A real controller must be hosted in the authenticated Apps Script supervisor
+// context, with server-side idempotency and an operation-completion API.
+(()=>{'use strict';
+const byId=id=>document.getElementById(id);
+let active=false,timer=null,nextAt=0,cycle=0,updateDue=0,closureDue=0;
+const melbourne=()=>new Date(new Date().toLocaleString('en-US',{timeZone:'Australia/Melbourne'}));
+const stamp=()=>new Date().toLocaleString('en-AU',{timeZone:'Australia/Melbourne'});
+const log=message=>{byId('scheduleLog').textContent=stamp()+' '+message+'\n'+byId('scheduleLog').textContent;};
+const daytime=()=>{const h=melbourne().getHours();return h>=6&&h<16;};
+function tick(){if(!active)return;const remaining=Math.max(0,Math.ceil((nextAt-Date.now())/1000));
+ byId('scheduleState').textContent='SIMULATION | '+(daytime()?'Day':'Night')+' | next event in '+remaining+'s';
+ if(remaining)return;
+ const now=Date.now();let operation='Import';
+ if(daytime()){
+  // Rotate periodic operations; never overlap. Simulated completion is immediate.
+  if(now>=closureDue){operation='Closure';closureDue=now+60*60*1000;}
+  else if(now>=updateDue){operation='Update';updateDue=now+20*60*1000;}
+  nextAt=now+2*60*1000;
+ }else nextAt=now+60*60*1000;
+ cycle++;log('Would run '+operation+' #'+cycle+' (no operation executed). Next check '+(daytime()?'after 2 minutes':'in 1 hour')+'.');
+}
+byId('scheduleStart').onclick=async()=>{if(active)return;active=true;cycle=0;const now=Date.now();updateDue=now+20*60*1000;closureDue=now+60*60*1000;nextAt=now;byId('scheduleStart').disabled=true;byId('scheduleStop').disabled=false;log('Schedule simulation started.');tick();timer=setInterval(tick,1000);};
+byId('scheduleStop').onclick=()=>{active=false;clearInterval(timer);byId('scheduleStart').disabled=false;byId('scheduleStop').disabled=true;byId('scheduleState').textContent='Schedule stopped';log('Schedule stopped.');};
 })();
 </script></body></html>
