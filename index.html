@@ -500,7 +500,11 @@
     window.addEventListener('message',event=>{
       const message=event.data&&typeof event.data==='object'?event.data:{};
       if(!['THING_TRACKING_STARTED','THING_TRACKING_RESUMED','THING_TRACKING_STOPPED','THING_WAKE_LOCK_REQUEST','THING_AUTO_WAKE_START','THING_AUTO_WAKE_STOP'].includes(message.type))return;
-      if(event.source!==document.getElementById('appFrame').contentWindow)return;
+      // Apps Script HTMLService runs in a nested googleusercontent iframe.
+      // Its postMessage source is NOT the direct GitHub appFrame window.
+      const trusted=event.origin==='https://script.google.com'||
+        /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/.test(event.origin);
+      if(!trusted)return;
       thingTrackerBridgeWindow=event.source;
       if(message.type==='THING_TRACKING_STARTED'||message.type==='THING_TRACKING_RESUMED'){thingTrackingActive=true;acquireThingWakeLock();}
       else if(message.type==='THING_TRACKING_STOPPED'){
